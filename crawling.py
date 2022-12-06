@@ -3,61 +3,30 @@ import psycopg2
 from bs4 import BeautifulSoup
 from selenium import webdriver
 
+SCHEMA = 'aitestdb'
+TABLE = 'writing'
 
-class Databases:
-    def __init__(self):
-        self.db = psycopg2.connect(host='localhost', dbname='testdb', user='postgres', password='password', port=5432)
-        self.cursor = self.db.cursor()
-
-    def __del__(self):
-        self.db.close()
-        self.cursor.close()
-
-    def execute(self, query, args=None):
-        if args is None:
-            args = {}
-        self.cursor.execute(query, args)
-        row = self.cursor.fetchall()
-        return row
-
-    def commit(self):
-        self.cursor.commit()
-
-
-class CRUD(Databases):
-    def insertDB(self, schema, table, colum, data):
-        sql = "insert into {schema}.{table}({colum}) values ('{data}');".format(schema=schema, table=table, colum=colum,
-                                                                                data=data)
-        try:
-            self.cursor.execute(sql)
-            self.db.commit()
-        except Exception as e:
-            print("insert DB err ", e)
-
-    def readDB(self, schema, table, colum):
-        sql = " SELECT {colum} from {schema}.{table}".format(colum=colum, schema=schema, table=table)
-        try:
-            self.cursor.execute(sql)
-            result = self.cursor.fetchall()
-        except Exception as e:
-            result = (" read DB err", e)
-
-        return result
-
-
-browser = webdriver.Chrome('C:/chromedriver.exe')
 
 if __name__ == "__main__":
+    db = psycopg2.connect(host='localhost', dbname='aitestdb', user='aiuser', password='user', port=5432)
+    cursor = db.cursor()
+
+    browser = webdriver.Chrome('C:/chromedriver.exe')
+
     def move_page(page):
-        url = f'https://arca.live/b/holopro/{page}'
-        return url
+        link = f'https://arca.live/b/holopro/{page}'
+        return link
 
 
-    i = 0
+    i = 600000
+    total_list = []
 
     while True:
+        if i > 600010:
+            break
         i += 1
         url = move_page(i)
+        lists = []
 
         browser.get(url)
 
@@ -71,26 +40,61 @@ if __name__ == "__main__":
             else:
                 channel = soup.select("body > div.root-container > div.content-wrapper.clearfix > article > div > "
                                       "div.board-title > div.right > div.head > a.title > span")[0].text
-                print(channel)
+                # print(channel)
+                lists.append(channel)
 
                 title = soup.select("body > div.root-container > div.content-wrapper.clearfix > article > div > "
                                     "div.article-wrapper > div.article-head > div.title-row > div")[0].text
-                print(title)
+                # print(title)
+                lists.append(title)
 
                 content = soup.select('div.article-content')[0].text
-                print(content)
+                # print(content)
+                lists.append(content)
+                try:
+                    writer = soup.select('body > div.root-container > div.content-wrapper.clearfix > article > div > '
+                                         'div.article-wrapper > div.article-head > div.info-row > div.member-info > '
+                                         'span > a')[0].text
+                    # print(writer)
+                    lists.append(writer)
+                except IndexError:
+                    writer = soup.select('body > div.root-container > div.content-wrapper.clearfix > article > div > '
+                                         'div.article-wrapper > div.article-head > div.info-row > div.member-info > '
+                                         'span > span')[0].text
+                    # print(writer)
+                    lists.append(writer)
+
+                reg_date = soup.select('body > div.root-container > div.content-wrapper.clearfix > article > div > '
+                                       'div.article-wrapper > div.article-head > div.info-row > div.article-info > '
+                                       'span.date > span.body > time')[0].text
+                print(reg_date)
+                lists.append(reg_date)
 
                 like = soup.select('#ratingUp')[0].text
-                print(like)
+                # print(like)
+                lists.append(like)
 
                 unlike = soup.select('#ratingDown')[0].text
-                print(unlike)
+                # print(unlike)
+                lists.append(unlike)
+
+                lists.append(url)
+
+                total_list.append(lists)
         except IndexError:
             error = soup.select('body > div.root-container > div.content-wrapper.clearfix > article > div > '
                                 'div.col-sm-12.col-md-8 > div > div > p:nth-child(2)')[0].text
-            print(error)
+            # print(error)
 
             if i > 660000 and error == '존재하지 않는 글입니다.':
                 break
+
+    for x in total_list:
+        query = "insert into writing (channel,title,contexts,writer,reg_date,likes,unlikes,link) " \
+                "values(%s,%s,%s,%s,%s,%s,%s,%s)"
+        data = (x[0], x[1], x[2], x[3], x[4], int(x[5]), int(x[6]), x[7])
+        cursor.mogrify(query, data)
+        cursor.execute(query, data)
+        db.commit()
 
     browser.close()
