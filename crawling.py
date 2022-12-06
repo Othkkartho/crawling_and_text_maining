@@ -18,12 +18,10 @@ if __name__ == "__main__":
         return link
 
 
-    i = 600000
+    i = 0
     total_list = []
 
     while True:
-        if i > 600010:
-            break
         i += 1
         url = move_page(i)
         lists = []
