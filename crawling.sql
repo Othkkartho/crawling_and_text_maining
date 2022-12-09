@@ -1,8 +1,8 @@
 create table writing (
     id serial primary key,
+    ham varchar(25) null,
     channel varchar(100) null,
-    title varchar(200) null,
-    contexts text null,
+    texts text null,
     writer varchar(100) null,
     reg_date varchar null,
     likes int null,
