@@ -7,18 +7,31 @@ SCHEMA = 'aitestdb'
 TABLE = 'writing'
 
 
+def insert():
+    for x in total_list:
+        query = "insert into writing (channel,texts,writer,reg_date,likes,unlikes,link,ham) " \
+                "values(%s,%s,%s,%s,%s,%s,%s,%s)"
+        data = (x[0], x[1], x[2], x[3], int(x[4]), int(x[5]), x[6], x[7])
+        cursor.mogrify(query, data)
+        cursor.execute(query, data)
+        db.commit()
+    print("insert ok")
+    total_list.clear()
+
+
 if __name__ == "__main__":
     db = psycopg2.connect(host='localhost', dbname='aitestdb', user='aiuser', password='user', port=5432)
     cursor = db.cursor()
 
     browser = webdriver.Chrome('C:/chromedriver.exe')
 
+
     def move_page(page):
         link = f'https://arca.live/b/holopro/{page}'
         return link
 
 
-    i = 0
+    i = 64000000
     total_list = []
 
     while True:
@@ -26,7 +39,10 @@ if __name__ == "__main__":
         url = move_page(i)
         lists = []
 
-        browser.get(url)
+        try:
+            browser.get(url)
+        except TimeoutError:
+            break
 
         html = browser.page_source
         soup = BeautifulSoup(html, 'html.parser')
@@ -44,11 +60,11 @@ if __name__ == "__main__":
                 title = soup.select("body > div.root-container > div.content-wrapper.clearfix > article > div > "
                                     "div.article-wrapper > div.article-head > div.title-row > div")[0].text
                 # print(title)
-                lists.append(title)
 
                 content = soup.select('div.article-content')[0].text
                 # print(content)
-                lists.append(content)
+                text = title + " " + content
+                lists.append(text)
                 try:
                     writer = soup.select('body > div.root-container > div.content-wrapper.clearfix > article > div > '
                                          'div.article-wrapper > div.article-head > div.info-row > div.member-info > '
@@ -65,7 +81,7 @@ if __name__ == "__main__":
                 reg_date = soup.select('body > div.root-container > div.content-wrapper.clearfix > article > div > '
                                        'div.article-wrapper > div.article-head > div.info-row > div.article-info > '
                                        'span.date > span.body > time')[0].text
-                print(reg_date)
+                # print(reg_date)
                 lists.append(reg_date)
 
                 like = soup.select('#ratingUp')[0].text
@@ -77,22 +93,18 @@ if __name__ == "__main__":
                 lists.append(unlike)
 
                 lists.append(url)
+                lists.append("ham")
 
                 total_list.append(lists)
+
+                print("리스트 개수: ", len(total_list))
+                if len(total_list) >= 100:
+                    insert()
         except IndexError:
-            error = soup.select('body > div.root-container > div.content-wrapper.clearfix > article > div > '
-                                'div.col-sm-12.col-md-8 > div > div > p:nth-child(2)')[0].text
-            # print(error)
+            try:
+                error = soup.select('body > div.root-container > div.content-wrapper.clearfix > article > div > '
+                                    'div.col-sm-12.col-md-8 > div > div > p:nth-child(2)')[0].text
+                # print(error)
+            except IndexError:
+                pass
 
-            if i > 660000 and error == '존재하지 않는 글입니다.':
-                break
-
-    for x in total_list:
-        query = "insert into writing (channel,title,contexts,writer,reg_date,likes,unlikes,link) " \
-                "values(%s,%s,%s,%s,%s,%s,%s,%s)"
-        data = (x[0], x[1], x[2], x[3], x[4], int(x[5]), int(x[6]), x[7])
-        cursor.mogrify(query, data)
-        cursor.execute(query, data)
-        db.commit()
-
-    browser.close()
