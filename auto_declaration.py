@@ -3,10 +3,8 @@ import pandas as pd
 import warnings
 import matplotlib.pyplot as plt
 import numpy as np
-import seaborn as sns
 from collections import Counter
 from matplotlib import font_manager, rc
-from numpy import shape
 
 font_path = "C:/Windows/Fonts/gulim.ttc"
 font = font_manager.FontProperties(fname=font_path).get_name()
@@ -19,48 +17,118 @@ cursor = db.cursor()
 query = "select * from writing order by id"
 data = pd.read_sql(query, db)
 
-# print(data)
-
 df = data.drop(['channel', 'writer', 'reg_date', 'likes', 'unlikes', 'link'], axis=1)
 df.rename(columns={"ham": "label"}, inplace=True)
 
-for n in range(0, (df.size-1)):
+import re
+
+compiles = re.compile("[^ ㄱ-ㅣ가-힣]+")
+
+for n in range(0, (df.size - 1)):
     try:
-        s = df.loc[n, 'texts']
-        s = s.replace('\n', "")
-        s = s.replace('🔞', "")
-        s = s.replace('🔫', "")
-        s = s.replace('🎨', "")
-        df.loc[n, 'texts'] = s
+        df.loc[n, 'texts'] = compiles.sub("", df.loc[n, 'texts'])
     except KeyError:
         pass
 # print(df.head(10), "\n")
 
-print(df.label.value_counts())
-
 df['length'] = df['texts'].apply(len)
-# print(df.head(5))
+
 
 # df['length'].plot(bins=50, kind='hist')
 # plt.show()
-
-# df.hist(column='length', by='ham', bins=50, figsize=(10, 4))
-# plt.show()
-
-# count_Class = pd.value_counts(df["label"], sort=True)
-# count_Class.plot(kind="bar", color=["blue", "orange"])
-# plt.title('Bar chart')
+#
+# df.hist(column='length', by='label', bins=50, figsize=(10, 4))
 # plt.show()
 #
+# count_Class = pd.value_counts(df["label"], sort=True)
 # count_Class.plot(kind="pie", autopct='%1.1f%%')
 # plt.title('Pie Chart')
 # plt.ylabel(' ')
 # plt.show()
 
-count1 = Counter(" ".join(df[df['label'] == 'ham']["texts"]).split()).most_common(20)
+
+def sans(label):
+    import string
+
+    documents = [i for i in df[df['label'] == label]["texts"]]
+    sans_punctuation_documents = []
+    for i in documents:
+        sans_punctuation_documents.append(i.translate(str.maketrans("", "", string.punctuation)))
+    return sans_punctuation_documents
+
+
+def nlp(label):     # 구현 완료
+    sans_punctuation_documents = sans(label)
+
+    from konlpy.tag import Okt
+
+    konlpy = Okt()
+
+    preprocessed_documents = [konlpy.nouns(d) for d in sans_punctuation_documents]
+    # print('nouns \n', preprocessed_documents, '\n', shape(preprocessed_documents), '\n', type(preprocessed_documents))
+    preprocessed_documents = [r for i in preprocessed_documents for r in i]
+    # print('list \n', preprocessed_documents, '\n', shape(preprocessed_documents), '\n', type(preprocessed_documents))
+    return preprocessed_documents
+
+
+# def mecab_nlp(label):
+#     sans_punctuation_documents = sans(label)
+#
+#     from konlpy.tag import Mecab
+#
+#     konlpy = Mecab()
+#
+#     preprocessed_documents = [konlpy.nouns(d) for d in sans_punctuation_documents]
+#     # print('nouns \n', preprocessed_documents, '\n', shape(preprocessed_documents), '\n', type(preprocessed_documents))
+#     preprocessed_documents = [r for i in preprocessed_documents for r in i]
+#     # print('list \n', preprocessed_documents, '\n', shape(preprocessed_documents), '\n', type(preprocessed_documents))
+#
+#     return preprocessed_documents
+
+
+def komoran_nlp(label):     # 오류 해결해야 됨
+    sans_punctuation_documents = sans(label)
+
+    from konlpy.tag import Komoran
+
+    konlpy = Komoran()
+
+    preprocessed_documents = []
+    for d in sans_punctuation_documents:
+        try:
+            preprocessed_documents.append(konlpy.nouns(d))
+        except Exception:
+            pass
+
+    # preprocessed_documents = [konlpy.nouns(d) for d in sans_punctuation_documents]
+    # print('nouns \n', preprocessed_documents, '\n', shape(preprocessed_documents), '\n', type(preprocessed_documents))
+    preprocessed_documents = [r for i in preprocessed_documents for r in i]
+    # print('list \n', preprocessed_documents, '\n', shape(preprocessed_documents), '\n', type(preprocessed_documents))
+
+    return preprocessed_documents
+
+
+def kkma_nlp(label):     # 오류가 살짝 나긴 하지만 되긴 됨
+    sans_punctuation_documents = sans(label)
+
+    from konlpy.tag import Kkma
+
+    konlpy = Kkma()
+
+    preprocessed_documents = [konlpy.nouns(d) for d in sans_punctuation_documents]
+    # print('nouns \n', preprocessed_documents, '\n', shape(preprocessed_documents), '\n', type(preprocessed_documents))
+    preprocessed_documents = [r for i in preprocessed_documents for r in i]
+    # print('list \n', preprocessed_documents, '\n', shape(preprocessed_documents), '\n', type(preprocessed_documents))
+    return preprocessed_documents
+
+
+result = nlp('ham')
+count1 = Counter(result).most_common(20)
 df1 = pd.DataFrame.from_dict(count1)
 df1 = df1.rename(columns={0: "words in non-spam", 1: "count"})
-count2 = Counter(" ".join(df[df['label'] == 'spam']["texts"]).split()).most_common(20)
+
+result = nlp('spam')
+count2 = Counter(result).most_common(20)
 df2 = pd.DataFrame.from_dict(count2)
 df2 = df2.rename(columns={0: "words in spam", 1: "count_"})
 
@@ -80,69 +148,26 @@ plt.xlabel('words')
 plt.ylabel('number')
 plt.show()
 
-df.loc[:, 'label'] = df.label.map({'ham': 0, 'spam': 1})
-print(df.shape)
-print(df.head())
+# df.loc[:, 'label'] = df.label.map({'ham': 0, 'spam': 1})
+#
+# documents = [i for i in df.loc[:, 'texts']]
+#
+# frequency_list = []
+# import pprint
+# from collections import Counter
+#
+# frequency_list = [Counter(d) for d in preprocessed_documents]
+# pprint.pprint(frequency_list)
 
-documents = [i for i in df.loc[:, 'texts']]
-print(documents)
-
-import string
-
-sans_punctuation_documents = []
-for i in documents:
-    sans_punctuation_documents.append(i.translate(str.maketrans("", "", string.punctuation)))
-
-print(sans_punctuation_documents)
-
-from konlpy.tag import Okt
-
-okt = Okt()
-
-preprocessed_documents = [[okt.morphs(d)] for d in sans_punctuation_documents]
-preprocessed_documents = np.squeeze(preprocessed_documents)
-print(preprocessed_documents)
-
-frequency_list = []
-import pprint
-from collections import Counter
-
-frequency_list = [Counter(d) for d in preprocessed_documents]
-pprint.pprint(frequency_list)
-
-from sklearn.feature_extraction.text import CountVectorizer
-
-count_vector = CountVectorizer()
-
-count_vector.fit(documents)
-print(count_vector.get_feature_names_out())
-
-doc_array = count_vector.transform(documents).toarray()
-print(doc_array)
-
-frequency_matrix = pd.DataFrame(doc_array, columns=count_vector.get_feature_names_out())
-print(frequency_matrix)
-
-from sklearn.model_selection import train_test_split
-
-X_train, X_test, y_train, y_test = train_test_split(df['texts'], df['label'], test_size=0.20, random_state=1)
-
-from sklearn.feature_extraction.text import CountVectorizer
-
-count_vector = CountVectorizer()
-
-training_data = count_vector.fit_transform(X_train)
-
-testing_data = count_vector.transform(X_test)
-
-from sklearn.naive_bayes import MultinomialNB
-
-naive_bayes = MultinomialNB()
-naive_bayes.fit(training_data, y_train)
-
-predictions = naive_bayes.predict(testing_data)
-from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
-print('Accuracy score: {}'.format(accuracy_score(y_test, predictions)))
-print('Precision score: {}'.format(precision_score(y_test, predictions)))
-print('Recall score: {}'.format(recall_score(y_test, predictions)))
-print('F1 score: {}'.format(f1_score(y_test, predictions)))
+# from sklearn.feature_extraction.text import CountVectorizer
+#
+# count_vector = CountVectorizer()
+#
+# count_vector.fit(documents)
+# print(count_vector.get_feature_names_out())
+#
+# doc_array = count_vector.transform(documents).toarray()
+# print(doc_array)
+#
+# frequency_matrix = pd.DataFrame(doc_array, columns=count_vector.get_feature_names_out())
+# print(frequency_matrix)
