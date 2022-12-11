@@ -6,6 +6,8 @@ cursor = db.cursor()
 query = "select * from writing order by id"
 data = pd.read_sql(query, db)
 
+# data = pd.read_csv('./writing.csv')
+
 data = data.drop(['channel', 'writer', 'reg_date', 'likes', 'unlikes', 'link'], axis=1)
 data.rename(columns={"ham": "label"}, inplace=True)
 
@@ -43,26 +45,47 @@ from sklearn.naive_bayes import GaussianNB, MultinomialNB, BernoulliNB
 from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
 
 gnb = GaussianNB()
-mnb = MultinomialNB()
-bnb = BernoulliNB()
-
 gnb.fit(X_train, y_train)
 y_pred1 = gnb.predict(X_test)
 print('GaussianNB Accuracy score: {}'.format(accuracy_score(y_test, y_pred1)))
 print('GaussianNB Precision score: {}'.format(precision_score(y_test, y_pred1)))
 print('GaussianNB Recall score: {}'.format(recall_score(y_test, y_pred1)))
-print('GaussianNB F1 score: {}'.format(f1_score(y_test, y_pred1)), '\n\n')
+print('GaussianNB F1 score: {}'.format(f1_score(y_test, y_pred1)), '\n')
 
-mnb.fit(X_train, y_train)
-y_pred2 = mnb.predict(X_test)
-print('MultinomialNB Accuracy score: {}'.format(accuracy_score(y_test, y_pred2)))
-print('MultinomialNB Precision score: {}'.format(precision_score(y_test, y_pred2)))
-print('MultinomialNB Recall score: {}'.format(recall_score(y_test, y_pred2)))
-print('MultinomialNB F1 score: {}'.format(f1_score(y_test, y_pred2)), '\n\n')
-
+bnb = BernoulliNB()
 bnb.fit(X_train, y_train)
 y_pred3 = bnb.predict(X_test)
 print('BernoulliNB Accuracy score: {}'.format(accuracy_score(y_test, y_pred3)))
 print('BernoulliNB Precision score: {}'.format(precision_score(y_test, y_pred3)))
 print('BernoulliNB Recall score: {}'.format(recall_score(y_test, y_pred3)))
-print('BernoulliNB F1 score: {}'.format(f1_score(y_test, y_pred3)))
+print('BernoulliNB F1 score: {}'.format(f1_score(y_test, y_pred3)), '\n')
+
+mnb = MultinomialNB()
+mnb.fit(X_train, y_train)
+y_pred2 = mnb.predict(X_test)
+print('MultinomialNB Accuracy score: {}'.format(accuracy_score(y_test, y_pred2)))
+print('MultinomialNB Precision score: {}'.format(precision_score(y_test, y_pred2)))
+print('MultinomialNB Recall score: {}'.format(recall_score(y_test, y_pred2)))
+print('MultinomialNB F1 score: {}'.format(f1_score(y_test, y_pred2)), '\n')
+
+alpha_list = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]
+
+for i in alpha_list:
+    mnb = MultinomialNB(alpha=i)
+    mnb.fit(X_train, y_train)
+    y_pred2 = mnb.predict(X_test)
+    print('\nalpha ', i)        # Laplace Smoothing 파라미터
+    print('MultinomialNB Accuracy score: {}'.format(accuracy_score(y_test, y_pred2)))
+    print('MultinomialNB Precision score: {}'.format(precision_score(y_test, y_pred2)))
+    print('MultinomialNB Recall score: {}'.format(recall_score(y_test, y_pred2)))
+    print('MultinomialNB F1 score: {}'.format(f1_score(y_test, y_pred2)), '\n')
+
+for i in alpha_list:
+    bnb = BernoulliNB(alpha=i)
+    bnb.fit(X_train, y_train)
+    y_pred3 = bnb.predict(X_test)
+    print('\nalpha ', i)
+    print('BernoulliNB Accuracy score: {}'.format(accuracy_score(y_test, y_pred3)))
+    print('BernoulliNB Precision score: {}'.format(precision_score(y_test, y_pred3)))
+    print('BernoulliNB Recall score: {}'.format(recall_score(y_test, y_pred3)))
+    print('BernoulliNB F1 score: {}'.format(f1_score(y_test, y_pred3)))

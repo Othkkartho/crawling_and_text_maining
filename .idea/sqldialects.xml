@@ -1,10 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="SqlDialectMappings">
-    <file url="file://$PROJECT_DIR$/ai_test.py" dialect="PostgreSQL" />
     <file url="file://$PROJECT_DIR$/auto_declaration.py" dialect="PostgreSQL" />
     <file url="file://$PROJECT_DIR$/crawling.py" dialect="PostgreSQL" />
-    <file url="file://$PROJECT_DIR$/crawling.sql" dialect="PostgreSQL" />
     <file url="file://$PROJECT_DIR$/supervised_learning.py" dialect="PostgreSQL" />
   </component>
 </project>
